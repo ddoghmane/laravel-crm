@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modifier un client - CRM Nova Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-black text-white">
+<div class="mx-auto max-w-4xl p-5 py-12">
+    <div class="rounded-3xl border border-white/10 bg-white/[0.04]">
+        <div class="border-b border-white/10 p-8">
+            <a href="{{ route('clients.index') }}" class="text-sm text-slate-400 hover:text-white">← Retour aux clients</a>
+            <h1 class="mt-5 text-4xl font-black">Modifier le client</h1>
+            <p class="mt-2 text-slate-400">{{ $client->nom }}</p>
+        </div>
+        @if ($errors->any())
+            <div class="mx-8 mt-6 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-red-300">
+                @foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach
+            </div>
+        @endif
+        <form action="{{ route('clients.update', $client) }}" method="POST" class="space-y-6 p-8">
+            @csrf
+            @method('PUT')
+            <div class="grid gap-6 md:grid-cols-2">
+                <div>
+                    <label for="nom" class="mb-2 block text-sm text-slate-300">Nom complet *</label>
+                    <input id="nom" name="nom" required maxlength="255" value="{{ old('nom', $client->nom) }}" class="w-full rounded-2xl border border-white/10 bg-slate-900 p-4 outline-none focus:border-violet-500">
+                </div>
+                <div>
+                    <label for="entreprise" class="mb-2 block text-sm text-slate-300">Entreprise</label>
+                    <input id="entreprise" name="entreprise" maxlength="255" value="{{ old('entreprise', $client->entreprise) }}" class="w-full rounded-2xl border border-white/10 bg-slate-900 p-4 outline-none focus:border-violet-500">
+                </div>
+                <div>
+                    <label for="email" class="mb-2 block text-sm text-slate-300">Adresse e-mail *</label>
+                    <input id="email" name="email" type="email" required maxlength="255" value="{{ old('email', $client->email) }}" class="w-full rounded-2xl border border-white/10 bg-slate-900 p-4 outline-none focus:border-cyan-500">
+                </div>
+                <div>
+                    <label for="telephone" class="mb-2 block text-sm text-slate-300">Téléphone</label>
+                    <input id="telephone" name="telephone" maxlength="30" value="{{ old('telephone', $client->telephone) }}" class="w-full rounded-2xl border border-white/10 bg-slate-900 p-4 outline-none focus:border-cyan-500">
+                </div>
+            </div>
+            <div class="flex flex-col gap-3 sm:flex-row">
+                <button type="submit" class="flex-1 rounded-2xl bg-gradient-to-r from-violet-600 to-cyan-500 px-6 py-4 font-bold">Enregistrer les modifications</button>
+                <a href="{{ route('clients.index') }}" class="rounded-2xl border border-white/10 px-6 py-4 text-center hover:bg-white/5">Annuler</a>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>
