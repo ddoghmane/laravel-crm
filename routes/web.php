@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\ProspectController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\ProfileController;
 
 /*
@@ -26,7 +27,7 @@ Route::middleware('auth')->group(function () {
 
     Route::resource('prospects', ProspectController::class);
 
-    Route::view('/rapports', 'rapports')
+    Route::get('/rapports', [ReportsController::class, 'index'])
         ->name('rapports.index');
 
     Route::view('/parametres', 'parametres')
