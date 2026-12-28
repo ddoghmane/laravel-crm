@@ -102,13 +102,13 @@ Accéder à http://127.0.0.1:8000.
 php artisan test
 ```
 
-Dernière vérification réalisée : **40 tests réussis et 110 assertions**.
+Dernière vérification réalisée : **45 tests réussis et 133 assertions**.
 
 Les tests couvrent notamment l'authentification, les opérations CRUD, les validations et la conversion des prospects.
 
 ## Règles métier
 
-La conversion d'un prospect en client utilise une transaction de base de données. Le prospect est supprimé uniquement lorsque la création du client aboutit.
+La conversion d'un prospect en client utilise une transaction de base de données. Le client est créé et le prospect est conservé avec le statut « Converti », un lien vers sa fiche client et une date de conversion. Un prospect converti ne peut plus être modifié ou supprimé depuis le suivi des prospects.
 
 ## Auteur
 

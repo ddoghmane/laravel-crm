@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Client extends Model
 {
@@ -10,6 +11,11 @@ class Client extends Model
         'nom',
         'email',
         'telephone',
-        'entreprise'
+        'entreprise',
     ];
+
+    public function prospect(): HasOne
+    {
+        return $this->hasOne(Prospect::class);
+    }
 }

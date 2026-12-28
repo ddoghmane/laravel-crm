@@ -1,3 +1,4 @@
+```blade
 @extends('layouts.app')
 
 @section('title', 'Fiche prospect')
@@ -15,6 +16,7 @@
     ];
 
     $initiale = strtoupper(substr($prospect->nom, 0, 1));
+    $estConverti = $prospect->statut === 'Converti' || $prospect->client_id !== null;
 @endphp
 
 <div class="mx-auto max-w-6xl space-y-6">
@@ -109,7 +111,7 @@
                 <p class="mt-1 text-sm text-slate-400">Historique administratif de cette fiche.</p>
             </div>
 
-            <div class="grid gap-5 sm:grid-cols-2">
+            <div class="grid gap-5 sm:grid-cols-2 {{ $estConverti ? 'lg:grid-cols-3' : '' }}">
 
                 <div class="flex items-start gap-4 rounded-xl border border-slate-100 p-4">
                     <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">◷</div>
@@ -131,31 +133,68 @@
                     </div>
                 </div>
 
+                @if ($estConverti)
+                    <div class="flex items-start gap-4 rounded-xl border border-emerald-100 bg-emerald-50/50 p-4">
+                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">✓</div>
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-emerald-700">Date de conversion</p>
+                            <p class="mt-2 text-sm font-bold text-slate-700">
+                                {{ $prospect->converted_at ? $prospect->converted_at->format('d/m/Y à H:i') : 'Non disponible' }}
+                            </p>
+                        </div>
+                    </div>
+                @endif
+
             </div>
         </div>
 
-        <div class="flex flex-col gap-3 border-t border-slate-100 bg-slate-50/70 p-6 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-            <p class="text-xs text-slate-400">Les actions ci-dessous modifient le suivi commercial de ce prospect.</p>
+        @if ($estConverti)
+            <div class="border-t border-emerald-100 bg-emerald-50/50 p-6 sm:px-8">
+                <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <h3 class="font-bold text-emerald-900">Prospect converti en client</h3>
+                        <p class="mt-1 text-sm text-emerald-800">
+                            Cette fiche est conservée dans l'historique. Les informations opérationnelles sont disponibles dans la fiche client.
+                        </p>
+                    </div>
 
-            <div class="flex flex-col gap-3 sm:flex-row">
-                <a href="{{ route('prospects.edit', $prospect) }}"
-                   class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-bold text-slate-700 shadow-sm transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700">
-                    Modifier la fiche
-                </a>
-
-                <form method="POST" action="{{ route('prospects.convert', $prospect) }}"
-                      onsubmit="return confirm('Convertir ce prospect en client ? Le prospect sera supprimé de la liste des prospects.');">
-                    @csrf
-                    <button type="submit"
-                            class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-100 transition hover:-translate-y-0.5 hover:bg-emerald-700">
-                        Convertir en client →
-                    </button>
-                </form>
+                    @if ($prospect->client)
+                        <a href="{{ route('clients.show', $prospect->client) }}"
+                           class="inline-flex shrink-0 items-center justify-center rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700">
+                            Consulter la fiche client →
+                        </a>
+                    @else
+                        <p class="text-sm font-medium text-emerald-800">
+                            Fiche client associée indisponible.
+                        </p>
+                    @endif
+                </div>
             </div>
-        </div>
+        @else
+            <div class="flex flex-col gap-3 border-t border-slate-100 bg-slate-50/70 p-6 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+                <p class="text-xs text-slate-400">Les actions ci-dessous modifient le suivi commercial de ce prospect.</p>
+
+                <div class="flex flex-col gap-3 sm:flex-row">
+                    <a href="{{ route('prospects.edit', $prospect) }}"
+                       class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-bold text-slate-700 shadow-sm transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700">
+                        Modifier la fiche
+                    </a>
+
+                    <form method="POST" action="{{ route('prospects.convert', $prospect) }}"
+                          onsubmit="return confirm('Convertir ce prospect en client ? Le prospect sera conservé dans l’historique du CRM.');">
+                        @csrf
+                        <button type="submit"
+                                class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-100 transition hover:-translate-y-0.5 hover:bg-emerald-700">
+                            Convertir en client →
+                        </button>
+                    </form>
+                </div>
+            </div>
+        @endif
 
     </div>
 
 </div>
 
 @endsection
+```

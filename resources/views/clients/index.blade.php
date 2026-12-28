@@ -28,6 +28,29 @@
     </a>
 </div>
 
+{{-- Messages --}}
+@if (session('success'))
+    <div class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-800">
+        {{ session('success') }}
+    </div>
+@endif
+
+@if (session('error'))
+    <div class="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">
+        {{ session('error') }}
+    </div>
+@endif
+
+@if ($errors->any())
+    <div class="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+        <p class="mb-2 font-semibold">Une erreur est survenue :</p>
+
+        @foreach ($errors->all() as $error)
+            <p>{{ $error }}</p>
+        @endforeach
+    </div>
+@endif
+
 {{-- Statistiques --}}
 <div class="mb-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
 
@@ -154,7 +177,7 @@
                         <td class="px-6 py-4">
                             <div class="flex items-center gap-3">
                                 <div class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full {{ $avatar['bg'] }} text-sm font-bold {{ $avatar['text'] }}">
-                                    {{ strtoupper(substr($client->nom, 0, 1)) }}
+                                    {{ mb_strtoupper(mb_substr($client->nom, 0, 1)) }}
                                 </div>
 
                                 <div>
@@ -165,6 +188,13 @@
                                     <p class="mt-1 text-xs text-slate-400">
                                         Client #{{ $client->id }}
                                     </p>
+
+                                    @if ($client->prospect)
+                                        <p class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                                            <span>✓</span>
+                                            Issu d'un prospect
+                                        </p>
+                                    @endif
                                 </div>
                             </div>
                         </td>
@@ -196,6 +226,12 @@
                             <span class="text-sm text-slate-600">
                                 {{ $client->created_at->format('d/m/Y') }}
                             </span>
+
+                            @if ($client->prospect)
+                                <p class="mt-2 text-xs text-emerald-700">
+                                    Conversion d'un prospect
+                                </p>
+                            @endif
                         </td>
 
                         {{-- Actions --}}
@@ -214,22 +250,28 @@
                                     Modifier
                                 </a>
 
-                                <form
-                                    method="POST"
-                                    action="{{ route('clients.destroy', $client) }}"
-                                    onsubmit="return confirm('Voulez-vous vraiment supprimer ce client ?');"
-                                >
-                                    @csrf
-                                    @method('DELETE')
-
-                                    <button
-                                        type="submit"
-                                        title="Supprimer"
-                                        class="rounded-lg border border-rose-100 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-100"
+                                @if (!$client->prospect)
+                                    <form
+                                        method="POST"
+                                        action="{{ route('clients.destroy', $client) }}"
+                                        onsubmit="return confirm('Voulez-vous vraiment supprimer ce client ?');"
                                     >
-                                        Supprimer
-                                    </button>
-                                </form>
+                                        @csrf
+                                        @method('DELETE')
+
+                                        <button
+                                            type="submit"
+                                            title="Supprimer"
+                                            class="rounded-lg border border-rose-100 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-100"
+                                        >
+                                            Supprimer
+                                        </button>
+                                    </form>
+                                @else
+                                    <span class="rounded-lg bg-slate-100 px-3 py-2 text-xs font-medium text-slate-500">
+                                        Historique protégé
+                                    </span>
+                                @endif
 
                             </div>
                         </td>

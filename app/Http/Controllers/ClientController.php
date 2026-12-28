@@ -10,10 +10,9 @@ class ClientController extends Controller
 {
     public function index()
     {
-        $clients = Client::latest()->get();
+        $clients = Client::with('prospect')->latest()->get();
 
         $totalClients = Client::count();
-
         $newClients = Client::whereDate('created_at', today())->count();
 
         $entreprises = Client::whereNotNull('entreprise')
@@ -43,7 +42,7 @@ class ClientController extends Controller
                 'email',
                 'max:255',
                 'unique:clients,email',
-                'unique:prospects,email',
+                Rule::unique('prospects', 'email')->whereNull('client_id'),
             ],
             'telephone' => ['nullable', 'string', 'max:30'],
             'entreprise' => ['nullable', 'string', 'max:255'],
@@ -57,6 +56,8 @@ class ClientController extends Controller
 
     public function show(Client $client)
     {
+        $client->load('prospect');
+
         return view('clients.show', compact('client'));
     }
 
@@ -67,14 +68,17 @@ class ClientController extends Controller
 
     public function update(Request $request, Client $client)
     {
+        $prospectId = $client->prospect()->value('id');
+
         $validated = $request->validate([
             'nom' => ['required', 'string', 'max:255'],
             'email' => [
                 'required',
                 'email',
-                'max:255',
                 Rule::unique('clients', 'email')->ignore($client->id),
-                Rule::unique('prospects', 'email'),
+                Rule::unique('prospects', 'email')
+                    ->whereNull('client_id')
+                    ->ignore($prospectId),
             ],
             'telephone' => ['nullable', 'string', 'max:30'],
             'entreprise' => ['nullable', 'string', 'max:255'],
@@ -88,6 +92,14 @@ class ClientController extends Controller
 
     public function destroy(Client $client)
     {
+        if ($client->prospect()->exists()) {
+            return redirect()->route('clients.show', $client)
+                ->with(
+                    'error',
+                    'Ce client est lié à un prospect converti. Sa suppression est bloquée pour préserver l’historique.'
+                );
+        }
+
         $client->delete();
 
         return redirect()->route('clients.index')

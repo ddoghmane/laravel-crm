@@ -6,8 +6,6 @@
 @section('content')
 
 @php
-    $contactes = $prospects->where('statut', 'Contacté')->count();
-
     $statusClasses = [
         'Nouveau' => 'bg-blue-50 text-blue-700 ring-blue-600/20',
         'Contacté' => 'bg-amber-50 text-amber-700 ring-amber-600/20',
@@ -55,9 +53,16 @@
     </div>
 @endif
 
+@if (session('error'))
+    <div class="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">
+        {{ session('error') }}
+    </div>
+@endif
+
 @if ($errors->any())
     <div class="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
         <p class="mb-2 font-semibold">Une erreur est survenue :</p>
+
         @foreach ($errors->all() as $error)
             <p>{{ $error }}</p>
         @endforeach
@@ -125,14 +130,39 @@
             </p>
         </div>
 
-        <div class="relative w-full sm:max-w-xs">
-            <input
-                id="searchInput"
-                type="search"
-                placeholder="Rechercher un prospect..."
-                class="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-50"
-            >
-            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">⌕</span>
+        <div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
+            <form method="GET" action="{{ route('prospects.index') }}" class="flex gap-2">
+                <label for="statut" class="sr-only">Filtrer par statut</label>
+                <select
+                    id="statut"
+                    name="statut"
+                    class="min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-700 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                >
+                    <option value="">Tous les statuts</option>
+                    @foreach (['Nouveau', 'Contacté', 'En négociation', 'Converti', 'Perdu'] as $statut)
+                        <option value="{{ $statut }}" @selected($statutSelectionne === $statut)>
+                            {{ $statut }}
+                        </option>
+                    @endforeach
+                </select>
+
+                <button
+                    type="submit"
+                    class="rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700"
+                >
+                    Filtrer
+                </button>
+            </form>
+
+            <div class="relative w-full sm:w-64">
+                <input
+                    id="searchInput"
+                    type="search"
+                    placeholder="Rechercher un prospect..."
+                    class="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-50"
+                >
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">⌕</span>
+            </div>
         </div>
     </div>
 
@@ -199,6 +229,12 @@
                                 <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
                                 {{ $prospect->statut }}
                             </span>
+
+                            @if ($prospect->client_id)
+                                <p class="mt-2 text-xs font-medium text-emerald-700">
+                                    Client associé
+                                </p>
+                            @endif
                         </td>
 
                         {{-- Date --}}
@@ -209,6 +245,12 @@
                             <p class="mt-1 text-xs text-slate-400">
                                 {{ $prospect->created_at->format('H:i') }}
                             </p>
+
+                            @if ($prospect->converted_at)
+                                <p class="mt-2 text-xs font-medium text-emerald-700">
+                                    Converti le {{ $prospect->converted_at->format('d/m/Y') }}
+                                </p>
+                            @endif
                         </td>
 
                         {{-- Actions --}}
@@ -220,31 +262,52 @@
                                     Voir
                                 </a>
 
-                                <a href="{{ route('prospects.edit', $prospect) }}"
-                                   class="rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100">
-                                    Modifier
-                                </a>
+                                @if ($prospect->statut !== 'Converti' && !$prospect->client_id)
 
-                                <form method="POST"
-                                      action="{{ route('prospects.convert', $prospect) }}"
-                                      onsubmit="return confirm('Convertir ce prospect en client ? Le prospect sera ensuite supprimé.');">
-                                    @csrf
-                                    <button type="submit"
-                                            class="rounded-lg border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100">
-                                        Convertir
-                                    </button>
-                                </form>
+                                    <a href="{{ route('prospects.edit', $prospect) }}"
+                                       class="rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100">
+                                        Modifier
+                                    </a>
 
-                                <form method="POST"
-                                      action="{{ route('prospects.destroy', $prospect) }}"
-                                      onsubmit="return confirm('Supprimer définitivement ce prospect ?');">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit"
-                                            class="rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-100">
-                                        Supprimer
-                                    </button>
-                                </form>
+                                    <form method="POST"
+                                          action="{{ route('prospects.convert', $prospect) }}"
+                                          onsubmit="return confirm('Convertir ce prospect en client ? Le prospect sera conservé dans l’historique du CRM.');">
+                                        @csrf
+                                        <button type="submit"
+                                                class="rounded-lg border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100">
+                                            Convertir
+                                        </button>
+                                    </form>
+
+                                    <form method="POST"
+                                          action="{{ route('prospects.destroy', $prospect) }}"
+                                          onsubmit="return confirm('Supprimer définitivement ce prospect ?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit"
+                                                class="rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-100">
+                                            Supprimer
+                                        </button>
+                                    </form>
+
+                                @elseif ($prospect->client_id)
+
+                                    <a href="{{ route('clients.show', $prospect->client_id) }}"
+                                       class="rounded-lg border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100">
+                                        Voir le client
+                                    </a>
+
+                                    <span class="text-xs font-medium text-slate-400">
+                                        Historique conservé
+                                    </span>
+
+                                @else
+
+                                    <span class="text-xs font-medium text-slate-400">
+                                        Prospect converti
+                                    </span>
+
+                                @endif
 
                             </div>
                         </td>

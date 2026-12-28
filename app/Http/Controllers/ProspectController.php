@@ -18,22 +18,44 @@ class ProspectController extends Controller
         'Perdu',
     ];
 
-    public function index()
+    public function index(Request $request)
     {
-        $prospects = Prospect::latest()->get();
+        $filtres = $request->validate([
+            'statut' => [
+                'nullable',
+                'string',
+                Rule::in([
+                    'Nouveau',
+                    'Contacté',
+                    'En négociation',
+                    'Converti',
+                    'Perdu',
+                ]),
+            ],
+        ]);
 
+        $statutSelectionne = $filtres['statut'] ?? '';
+
+        $prospects = Prospect::with('client')
+            ->when($statutSelectionne, function ($query, $statut) {
+                $query->where('statut', $statut);
+            })
+            ->latest()
+            ->get();
+
+        // Les indicateurs portent toujours sur tout le portefeuille.
         $totalProspects = Prospect::count();
-
         $nouveaux = Prospect::where('statut', 'Nouveau')->count();
-
+        $contactes = Prospect::where('statut', 'Contacté')->count();
         $negociation = Prospect::where('statut', 'En négociation')->count();
-
         $perdus = Prospect::where('statut', 'Perdu')->count();
 
         return view('prospects.index', compact(
             'prospects',
+            'statutSelectionne',
             'totalProspects',
             'nouveaux',
+            'contactes',
             'negociation',
             'perdus'
         ));
@@ -68,16 +90,28 @@ class ProspectController extends Controller
 
     public function show(Prospect $prospect)
     {
+        $prospect->load('client');
+
         return view('prospects.show', compact('prospect'));
     }
 
     public function edit(Prospect $prospect)
     {
+        if ($prospect->statut === 'Converti' || $prospect->client_id !== null) {
+            return redirect()->route('prospects.show', $prospect)
+                ->with('error', 'Un prospect converti ne peut plus être modifié. Modifiez sa fiche client.');
+        }
+
         return view('prospects.edit', compact('prospect'));
     }
 
     public function update(Request $request, Prospect $prospect)
     {
+        if ($prospect->statut === 'Converti' || $prospect->client_id !== null) {
+            return redirect()->route('prospects.show', $prospect)
+                ->with('error', 'Un prospect converti ne peut plus être modifié.');
+        }
+
         $validated = $request->validate([
             'nom' => ['required', 'string', 'max:255'],
             'email' => [
@@ -100,29 +134,50 @@ class ProspectController extends Controller
 
     public function convert(Prospect $prospect)
     {
-        DB::transaction(function () use ($prospect) {
+        $client = DB::transaction(function () use ($prospect) {
+            $prospect = Prospect::whereKey($prospect->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($prospect->statut === 'Converti' || $prospect->client_id !== null) {
+                throw ValidationException::withMessages([
+                    'conversion' => 'Ce prospect a déjà été converti.',
+                ]);
+            }
+
             if (Client::where('email', $prospect->email)->exists()) {
                 throw ValidationException::withMessages([
                     'email' => 'Un client possède déjà cette adresse e-mail. Le prospect a été conservé.',
                 ]);
             }
 
-            Client::create([
+            $client = Client::create([
                 'nom' => $prospect->nom,
                 'email' => $prospect->email,
                 'telephone' => $prospect->telephone,
                 'entreprise' => $prospect->entreprise,
             ]);
 
-            $prospect->delete();
+            $prospect->update([
+                'statut' => 'Converti',
+                'client_id' => $client->id,
+                'converted_at' => now(),
+            ]);
+
+            return $client;
         });
 
-        return redirect()->route('clients.index')
-            ->with('success', 'Le prospect a été converti en client et supprimé des prospects.');
+        return redirect()->route('clients.show', $client)
+            ->with('success', 'Le prospect a été converti en client. Son historique a été conservé.');
     }
 
     public function destroy(Prospect $prospect)
     {
+        if ($prospect->statut === 'Converti' || $prospect->client_id !== null) {
+            return redirect()->route('prospects.show', $prospect)
+                ->with('error', 'Un prospect converti est conservé dans l’historique du CRM.');
+        }
+
         $prospect->delete();
 
         return redirect()->route('prospects.index')

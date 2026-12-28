@@ -107,6 +107,38 @@
         </div>
     </div>
 
+    @if ($client->prospect)
+        <div class="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-6 shadow-sm">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">✓</span>
+                        <h3 class="font-bold text-emerald-900">Origine de ce client</h3>
+                    </div>
+
+                    <p class="mt-3 text-sm text-emerald-800">
+                        Ce client provient de la conversion du prospect
+                        <strong>{{ $client->prospect->nom }}</strong>.
+                    </p>
+
+                    <p class="mt-2 text-xs text-emerald-700">
+                        Date de conversion :
+                        <strong>
+                            {{ $client->prospect->converted_at
+                                ? $client->prospect->converted_at->format('d/m/Y à H:i')
+                                : 'Non disponible' }}
+                        </strong>
+                    </p>
+                </div>
+
+                <a href="{{ route('prospects.show', $client->prospect) }}"
+                   class="inline-flex shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-white px-5 py-3 text-sm font-bold text-emerald-800 shadow-sm transition hover:bg-emerald-100">
+                    Consulter le prospect d'origine →
+                </a>
+            </div>
+        </div>
+    @endif
+
     <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
