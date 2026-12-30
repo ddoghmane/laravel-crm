@@ -1,5 +1,5 @@
 <?php
-
+use App\Http\Controllers\ActiviteController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\ProspectController;
@@ -26,7 +26,26 @@ Route::middleware('auth')->group(function () {
     )->name('prospects.convert');
 
     Route::resource('prospects', ProspectController::class);
+    /*
+    |--------------------------------------------------------------------------
+    | Gestion des activités commerciales
+    |--------------------------------------------------------------------------
+    */
 
+    Route::get('/activites', [ActiviteController::class, 'index'])
+        ->name('activites.index');
+
+    Route::get('/activites/create', [ActiviteController::class, 'create'])
+        ->name('activites.create');
+
+    Route::post('/activites', [ActiviteController::class, 'store'])
+        ->name('activites.store');
+
+    Route::patch('/activites/{activite}/terminer', [ActiviteController::class, 'terminer'])
+        ->name('activites.terminer');
+
+    Route::patch('/activites/{activite}/annuler', [ActiviteController::class, 'annuler'])
+        ->name('activites.annuler');
     Route::get('/rapports', [ReportsController::class, 'index'])
         ->name('rapports.index');
 

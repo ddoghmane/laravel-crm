@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Activite;
 use App\Models\Client;
 use App\Models\Prospect;
 use App\Models\User;
@@ -476,4 +477,245 @@ public function test_prospect_conversion_creates_client_and_preserves_prospect()
 
         $this->assertDatabaseCount('clients', 1);
     }
+
+    private function donneesActivite(array $overrides = []): array
+    {
+        return array_merge([
+            'type' => 'appel',
+            'titre' => 'Relancer le contact',
+            'description' => 'Faire un point sur le dossier.',
+            'date_echeance' => now()->addDay()->format('Y-m-d H:i:s'),
+            'priorite' => 'normale',
+        ], $overrides);
+    }
+
+    public function test_activity_can_be_created_for_a_prospect(): void
+    {
+        $this->authenticate();
+
+        $prospect = Prospect::create([
+            'nom' => 'Prospect activité',
+            'email' => 'prospect-activite@example.com',
+            'statut' => 'Nouveau',
+        ]);
+
+        $this->post(route('activites.store'), $this->donneesActivite([
+            'prospect_id' => $prospect->id,
+        ]))
+            ->assertRedirect(route('activites.index'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('activites', [
+            'prospect_id' => $prospect->id,
+            'client_id' => null,
+            'titre' => 'Relancer le contact',
+            'statut' => 'a_faire',
+        ]);
+    }
+
+    public function test_activity_can_be_created_for_a_client(): void
+    {
+        $this->authenticate();
+
+        $client = Client::create([
+            'nom' => 'Client activité',
+            'email' => 'client-activite@example.com',
+        ]);
+
+        $this->post(route('activites.store'), $this->donneesActivite([
+            'client_id' => $client->id,
+        ]))
+            ->assertRedirect(route('activites.index'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('activites', [
+            'prospect_id' => null,
+            'client_id' => $client->id,
+            'titre' => 'Relancer le contact',
+            'statut' => 'a_faire',
+        ]);
+    }
+
+    public function test_activity_requires_exactly_one_contact(): void
+    {
+        $this->authenticate();
+
+        $this->from(route('activites.create'))
+            ->post(route('activites.store'), $this->donneesActivite())
+            ->assertRedirect(route('activites.create'))
+            ->assertSessionHasErrors(['prospect_id', 'client_id']);
+
+        $prospect = Prospect::create([
+            'nom' => 'Prospect double',
+            'email' => 'prospect-double@example.com',
+            'statut' => 'Nouveau',
+        ]);
+
+        $client = Client::create([
+            'nom' => 'Client double',
+            'email' => 'client-double@example.com',
+        ]);
+
+        $this->from(route('activites.create'))
+            ->post(route('activites.store'), $this->donneesActivite([
+                'prospect_id' => $prospect->id,
+                'client_id' => $client->id,
+            ]))
+            ->assertRedirect(route('activites.create'))
+            ->assertSessionHasErrors('prospect_id');
+
+        $this->assertDatabaseCount('activites', 0);
+    }
+
+    public function test_activity_cannot_be_created_for_a_converted_prospect(): void
+    {
+        $this->authenticate();
+
+        $client = Client::create([
+            'nom' => 'Client après conversion',
+            'email' => 'client-apres-conversion@example.com',
+        ]);
+
+        $prospect = Prospect::create([
+            'nom' => 'Prospect converti',
+            'email' => 'prospect-deja-converti@example.com',
+            'statut' => 'Converti',
+            'client_id' => $client->id,
+            'converted_at' => now(),
+        ]);
+
+        $this->from(route('activites.create'))
+            ->post(route('activites.store'), $this->donneesActivite([
+                'prospect_id' => $prospect->id,
+            ]))
+            ->assertRedirect(route('activites.create'))
+            ->assertSessionHasErrors('prospect_id');
+
+        $this->assertDatabaseCount('activites', 0);
+    }
+
+    public function test_activity_can_be_completed_and_timestamp_is_preserved(): void
+    {
+        $this->authenticate();
+
+        $client = Client::create([
+            'nom' => 'Client à relancer',
+            'email' => 'client-a-relancer@example.com',
+        ]);
+
+        $activite = Activite::create($this->donneesActivite([
+            'client_id' => $client->id,
+        ]));
+
+        $this->patch(route('activites.terminer', $activite))
+            ->assertSessionHas('success', 'Activité marquée comme terminée.');
+
+        $activite->refresh();
+
+        $this->assertSame('terminee', $activite->statut);
+        $this->assertNotNull($activite->terminee_at);
+
+        $premiereDate = $activite->terminee_at->toDateTimeString();
+
+        $this->travel(5)->minutes();
+
+        $this->patch(route('activites.terminer', $activite))
+            ->assertSessionHas('success', 'Cette activité est déjà terminée.');
+
+        $this->assertSame(
+            $premiereDate,
+            $activite->fresh()->terminee_at->toDateTimeString()
+        );
+    }
+
+    public function test_cancelled_activity_cannot_be_completed(): void
+    {
+        $this->authenticate();
+
+        $client = Client::create([
+            'nom' => 'Client annulation',
+            'email' => 'client-annulation@example.com',
+        ]);
+
+        $activite = Activite::create($this->donneesActivite([
+            'client_id' => $client->id,
+            'statut' => 'annulee',
+        ]));
+
+        $this->patch(route('activites.terminer', $activite))
+            ->assertSessionHas('error', 'Une activité annulée ne peut pas être terminée.');
+
+        $this->assertSame('annulee', $activite->fresh()->statut);
+        $this->assertNull($activite->fresh()->terminee_at);
+    }
+
+    public function test_activity_can_be_cancelled(): void
+    {
+        $this->authenticate();
+
+        $client = Client::create([
+            'nom' => 'Client à annuler',
+            'email' => 'client-a-annuler@example.com',
+        ]);
+
+        $activite = Activite::create($this->donneesActivite([
+            'client_id' => $client->id,
+        ]));
+
+        $this->patch(route('activites.annuler', $activite))
+            ->assertSessionHas('success', 'Activité annulée.');
+
+        $this->assertSame('annulee', $activite->fresh()->statut);
+    }
+
+    public function test_completed_activity_cannot_be_cancelled(): void
+    {
+        $this->authenticate();
+
+        $client = Client::create([
+            'nom' => 'Client activité terminée',
+            'email' => 'client-terminee@example.com',
+        ]);
+
+        $activite = Activite::create($this->donneesActivite([
+            'client_id' => $client->id,
+            'statut' => 'terminee',
+            'terminee_at' => now(),
+        ]));
+
+        $this->patch(route('activites.annuler', $activite))
+            ->assertSessionHas('error', 'Une activité terminée ne peut pas être annulée.');
+
+        $this->assertSame('terminee', $activite->fresh()->statut);
+    }
+
+    public function test_repeated_cancellation_does_not_change_activity_status(): void
+    {
+        $this->authenticate();
+
+        $client = Client::create([
+            'nom' => 'Client déjà annulé',
+            'email' => 'client-deja-annule@example.com',
+        ]);
+
+        $activite = Activite::create($this->donneesActivite([
+            'client_id' => $client->id,
+            'statut' => 'annulee',
+        ]));
+
+        $this->patch(route('activites.annuler', $activite))
+            ->assertSessionHas('success', 'Cette activité est déjà annulée.');
+
+        $this->assertSame('annulee', $activite->fresh()->statut);
+    }
+
+    public function test_activities_pages_require_authentication(): void
+    {
+        $this->get(route('activites.index'))
+            ->assertRedirect(route('login'));
+
+        $this->get(route('activites.create'))
+            ->assertRedirect(route('login'));
+    }
+
 }

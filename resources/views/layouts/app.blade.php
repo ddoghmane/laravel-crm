@@ -1,3 +1,4 @@
+blade
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -45,6 +46,12 @@
                    class="crm-nav-link {{ request()->routeIs('prospects.*') ? 'active' : '' }}">
                     <span class="crm-nav-icon">◎</span>
                     <span>Prospects</span>
+                </a>
+
+                <a href="{{ route('activites.index') }}"
+                   class="crm-nav-link {{ request()->routeIs('activites.*') ? 'active' : '' }}">
+                    <span class="crm-nav-icon">▣</span>
+                    <span>Activités</span>
                 </a>
             </nav>
         </div>
@@ -129,6 +136,9 @@
             <a href="{{ route('prospects.index') }}"
                class="{{ request()->routeIs('prospects.*') ? 'active' : '' }}">Prospects</a>
 
+            <a href="{{ route('activites.index') }}"
+               class="{{ request()->routeIs('activites.*') ? 'active' : '' }}">Activités</a>
+
             <a href="{{ route('rapports.index') }}"
                class="{{ request()->routeIs('rapports.*') ? 'active' : '' }}">Rapports</a>
         </nav>
@@ -181,3 +191,4 @@
 
 </body>
 </html>
+
